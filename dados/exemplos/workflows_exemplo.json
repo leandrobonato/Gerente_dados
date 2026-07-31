@@ -1,0 +1,38 @@
+[
+  {
+    "id": "101",
+    "name": "Sincronização CRM -> Kanban",
+    "active": true,
+    "nodes": [
+      { "id": "n1", "name": "Novo Lead no CRM", "type": "n8n-nodes-base.webhook", "typeVersion": 2, "position": [240, 300], "parameters": { "httpMethod": "POST", "path": "novo-lead" } },
+      { "id": "n2", "name": "Criar Cartão no Kanban", "type": "n8n-nodes-base.httpRequest", "typeVersion": 4.2, "position": [480, 300], "parameters": { "method": "POST", "url": "https://kanban.exemplo/api/cards" } }
+    ],
+    "connections": {
+      "Novo Lead no CRM": { "main": [[{ "node": "Criar Cartão no Kanban", "type": "main", "index": 0 }]] }
+    }
+  },
+  {
+    "id": "102",
+    "name": "Resposta Automática ao Cliente",
+    "active": false,
+    "nodes": [
+      { "id": "n1", "name": "Receber Mensagem", "type": "n8n-nodes-base.webhook", "typeVersion": 2, "position": [240, 300], "parameters": { "httpMethod": "POST", "path": "mensagem-cliente" } },
+      { "id": "n2", "name": "Gerar Resposta com IA", "type": "n8n-nodes-base.httpRequest", "typeVersion": 4.2, "position": [480, 300], "parameters": { "method": "POST", "url": "https://api.openai.com/v1/chat/completions" } }
+    ],
+    "connections": {
+      "Receber Mensagem": { "main": [[{ "node": "Gerar Resposta com IA", "type": "main", "index": 0 }]] }
+    }
+  },
+  {
+    "id": "103",
+    "name": "Integração WhatsApp -> Pedidos",
+    "active": true,
+    "nodes": [
+      { "id": "n1", "name": "Mensagem no WhatsApp", "type": "n8n-nodes-base.webhook", "typeVersion": 2, "position": [240, 300], "parameters": { "httpMethod": "POST", "path": "whatsapp-pedido" } },
+      { "id": "n2", "name": "Registrar Pedido", "type": "n8n-nodes-base.httpRequest", "typeVersion": 4.2, "position": [480, 300], "parameters": { "method": "POST", "url": "https://api.exemplo/pedidos" } }
+    ],
+    "connections": {
+      "Mensagem no WhatsApp": { "main": [[{ "node": "Registrar Pedido", "type": "main", "index": 0 }]] }
+    }
+  }
+]

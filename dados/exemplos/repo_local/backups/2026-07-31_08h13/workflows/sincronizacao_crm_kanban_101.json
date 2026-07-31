@@ -1,0 +1,48 @@
+{
+  "id": "101",
+  "name": "Sincronização CRM -> Kanban",
+  "active": true,
+  "nodes": [
+    {
+      "id": "n1",
+      "name": "Novo Lead no CRM",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "novo-lead"
+      }
+    },
+    {
+      "id": "n2",
+      "name": "Criar Cartão no Kanban",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://kanban.exemplo/api/cards"
+      }
+    }
+  ],
+  "connections": {
+    "Novo Lead no CRM": {
+      "main": [
+        [
+          {
+            "node": "Criar Cartão no Kanban",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

@@ -1,0 +1,828 @@
+{
+  "name": "Gerente de Dados - Restore GitHub para n8n",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "06d7c2b5-f06e-417c-9b42-c10275b86bc1",
+      "name": "Executar Restore Manualmente",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "355880bb-d87e-4170-98df-e208307abc30",
+              "name": "repoOwner",
+              "value": "SEU_USUARIO_GITHUB",
+              "type": "string"
+            },
+            {
+              "id": "7a9368b4-6cee-493a-9084-16189c1ad4bb",
+              "name": "repoName",
+              "value": "n8n-backups",
+              "type": "string"
+            },
+            {
+              "id": "d9117929-3c7d-4d97-841a-d7dc88579f33",
+              "name": "branch",
+              "value": "main",
+              "type": "string"
+            },
+            {
+              "id": "02fb0f6d-f100-4f80-9d6a-6f0cc5929562",
+              "name": "backupPath",
+              "value": "backups/latest",
+              "type": "string"
+            },
+            {
+              "id": "6eb88593-9cb6-415b-9744-b38d02d6f38d",
+              "name": "restoreType",
+              "value": "all",
+              "type": "string"
+            },
+            {
+              "id": "c22a7d8b-9fd6-4066-9220-a286d639e799",
+              "name": "dryRun",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "a7bf42df-0789-40a8-8db8-b81f444695c7",
+              "name": "n8nApiUrl",
+              "value": "={{ $env.N8N_API_URL || \"http://localhost:5678\" }}",
+              "type": "string"
+            },
+            {
+              "id": "ec55221a-2472-4156-8d4e-509090214b53",
+              "name": "githubApiBase",
+              "value": "https://api.github.com",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "ae33e233-b0b2-4fb3-ad23-e42f42db0d97",
+      "name": "Parametros do Restore",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        500,
+        300
+      ],
+      "notes": "restoreType: \"all\" | \"workflows\" | \"credentials\". backupPath: pasta do backup no repo (ex.: backups/latest ou backups/2026-07-30_02h00). dryRun=true por padrao - mude para false para aplicar de verdade."
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $json.githubApiBase }}/user",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true
+            }
+          }
+        }
+      },
+      "id": "b835516c-ecb8-4dd1-9316-5b53dd67507b",
+      "name": "Validar Token GitHub",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        760,
+        300
+      ],
+      "continueOnFail": true,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "PLACEHOLDER_GITHUB_TOKEN",
+          "name": "GitHub PAT (Header Auth)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "bc182c4e-4ce9-4873-b5f2-18facb93f8cb",
+              "leftValue": "={{ $json.statusCode }}",
+              "rightValue": 200,
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "5b07d811-90f7-422a-9b3a-26787415fb0f",
+              "leftValue": "={{ ($json.headers && $json.headers['x-oauth-scopes']) || '' }}",
+              "rightValue": "repo",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "69b3283c-8e39-4ba7-915a-4c64043339ce",
+      "name": "Token Valido e Com Escopo repo?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1020,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "#backups-n8n"
+        },
+        "text": "=:x: *Gerente de Dados* - restore abortado.\nMotivo: token do GitHub invalido ou sem permissao de repositorio.",
+        "otherOptions": {}
+      },
+      "id": "942fd874-d9ee-42af-95b4-eef96f7a5955",
+      "name": "Alertar Falha de Validacao",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        1280,
+        560
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "d0da85dd-dc69-47f7-87dd-225b2f11d1d8",
+      "name": "Restore Abortado",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1540,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "PLACEHOLDER_ID_BACKUP_WORKFLOW",
+          "cachedResultName": "Gerente de Dados - Backup n8n para GitHub"
+        },
+        "options": {}
+      },
+      "id": "b648d62f-558b-4c94-bc78-f5ec074f797b",
+      "name": "Backup Pre-Restore (Ponto de Rollback)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1280,
+        300
+      ],
+      "notes": "Reaproveita o workflow de backup para capturar o estado atual ANTES de qualquer alteracao - mesmo principio de seguranca do n8n-manager.sh original (\"automatic pre-restore backup\"). Apos importar este workflow, aponte workflowId para o ID real do workflow de backup na sua instancia."
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Parametros do Restore').first().json.githubApiBase }}/repos/{{ $('Parametros do Restore').first().json.repoOwner }}/{{ $('Parametros do Restore').first().json.repoName }}/contents/{{ $('Parametros do Restore').first().json.backupPath }}?ref={{ $('Parametros do Restore').first().json.branch }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "id": "b8f2720e-628b-46ab-bfa1-95dc3b469905",
+      "name": "Listar Arquivos do Backup",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1540,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "PLACEHOLDER_GITHUB_TOKEN",
+          "name": "GitHub PAT (Header Auth)"
+        }
+      },
+      "notes": "A API \"contents\" do GitHub so lista 1 nivel (workflows/ e credentials/ sao subpastas) - por isso o Code seguinte busca recursivamente cada subpasta relevante."
+    },
+    {
+      "parameters": {
+        "jsCode": "// A listagem acima traz as ENTRADAS DE PASTA (workflows/, credentials/, manifest.json).\n// Este passo expande as subpastas relevantes de acordo com \"restoreType\" e devolve\n// a lista final de arquivos individuais (cada um com seu download_url).\nconst cfg = $('Parametros do Restore').first().json;\nconst entradas = $input.first().json;\nconst lista = Array.isArray(entradas) ? entradas : [entradas];\n\nconst subpastas = [];\nif (cfg.restoreType === 'all' || cfg.restoreType === 'workflows') subpastas.push('workflows');\nif (cfg.restoreType === 'all' || cfg.restoreType === 'credentials') subpastas.push('credentials');\n\nconst alvo = lista.filter((e) => subpastas.includes(e.name) && e.type === 'dir');\n\nif (alvo.length === 0) {\n  throw new Error(`Nenhuma subpasta encontrada em \"${cfg.backupPath}\" para restoreType=\"${cfg.restoreType}\". Confira o backupPath.`);\n}\n\nreturn alvo.map((pasta) => ({ json: { tipo: pasta.name, url: pasta.url } }));\n"
+      },
+      "id": "f8e2becf-2b70-456a-a293-141d482a0ba2",
+      "name": "Selecionar Subpastas por Tipo",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1800,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $json.url }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "id": "a3ef42f3-52c6-455c-8d22-6fdf0c6900a5",
+      "name": "Listar Arquivos da Subpasta",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2060,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "PLACEHOLDER_GITHUB_TOKEN",
+          "name": "GitHub PAT (Header Auth)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Achata a listagem (uma execucao por subpasta) numa unica lista de arquivos a restaurar.\nconst todos = $input.all();\nconst arquivos = [];\nfor (const item of todos) {\n  const lista = Array.isArray(item.json) ? item.json : [item.json];\n  for (const f of lista) {\n    if (f.type === 'file') {\n      arquivos.push({ tipo: f.path.includes('/credentials/') ? 'credenciais' : 'workflow', nome: f.name, path: f.path, download_url: f.download_url });\n    }\n  }\n}\nif (arquivos.length === 0) {\n  throw new Error('Nenhum arquivo encontrado para restaurar nas subpastas selecionadas.');\n}\nreturn arquivos.map((a) => ({ json: a }));\n"
+      },
+      "id": "53606cde-4e93-47c6-bd33-69c96b9317dc",
+      "name": "Consolidar Lista de Arquivos",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2320,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "75034e71-fb2f-409e-a90c-cb8b36698943",
+              "leftValue": "={{ $('Parametros do Restore').first().json.dryRun }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "d647a81f-6b8f-419e-8059-d85f98a59fc8",
+      "name": "Dry Run?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2580,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Nao aplica nenhuma alteracao - apenas relata o que SERIA restaurado.\nconst arquivos = $input.all().map((i) => i.json);\nreturn [{\n  json: {\n    simulacao: true,\n    totalArquivos: arquivos.length,\n    arquivos: arquivos.map((a) => ({ tipo: a.tipo, path: a.path })),\n  },\n}];\n"
+      },
+      "id": "f1e8fa1d-6612-4602-a306-abc63f9748d2",
+      "name": "Simular Restore (Dry Run)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2840,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $json.download_url }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "id": "06714596-660e-4c09-a35f-d0773111a47d",
+      "name": "Baixar Conteudo do Arquivo",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2840,
+        420
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "PLACEHOLDER_GITHUB_TOKEN",
+          "name": "GitHub PAT (Header Auth)"
+        }
+      },
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "acaebda7-b3fb-48c7-880f-8f95f304ce79",
+              "leftValue": "={{ $('Consolidar Lista de Arquivos').item.json.tipo }}",
+              "rightValue": "workflow",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "9831e246-4557-49bd-bcfe-51eccc6d3414",
+      "name": "E Workflow ou Credencial?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        3100,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Parametros do Restore').first().json.n8nApiUrl }}/api/v1/workflows",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ (() => { const wf = $json; const { id, ...resto } = wf; return JSON.stringify({ ...resto, name: (wf.name || 'workflow_restaurado') + ' (restaurado ' + new Date().toISOString().slice(0,16).replace('T',' ') + ')', active: false }); })() }}",
+        "options": {}
+      },
+      "id": "afc95165-0961-45ea-891c-c9f31ff26146",
+      "name": "Importar Workflow (como novo)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3360,
+        340
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "PLACEHOLDER_N8N_API_KEY",
+          "name": "n8n API Key (Header Auth)"
+        }
+      },
+      "continueOnFail": true,
+      "notes": "Por seguranca, o restore NUNCA sobrescreve um workflow existente automaticamente: sempre cria uma copia nova, inativa, com sufixo \"(restaurado ...)\" no nome. Revise e ative manualmente apos conferir."
+    },
+    {
+      "parameters": {
+        "operation": "write",
+        "fileName": "/tmp/gerente_dados_restore_credentials.json",
+        "dataPropertyName": "data",
+        "options": {}
+      },
+      "id": "2ecf753e-4974-41ed-a336-9b6a38f104b9",
+      "name": "Gravar Credenciais Temporarias",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        3360,
+        500
+      ],
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "command": "n8n import:credentials --input=/tmp/gerente_dados_restore_credentials.json"
+      },
+      "id": "cc390a07-e652-45b0-9dfb-e44a4dc4d73e",
+      "name": "Importar Credenciais (n8n CLI)",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [
+        3620,
+        500
+      ],
+      "continueOnFail": true,
+      "notes": "Mesma limitacao do backup: so funciona quando o workflow roda no host/container do proprio n8n."
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineAll",
+        "options": {}
+      },
+      "id": "3d777c00-feee-4b46-9217-727cd68d270c",
+      "name": "Unir Resultados do Restore",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        3880,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Verifica se alguma importacao (workflow ou credenciais) falhou, olhando o campo\n// \"error\" que o n8n injeta automaticamente em itens de nos com continueOnFail=true.\nconst itens = $input.all();\nconst falhas = itens.filter((i) => i.json && i.json.error);\nreturn [{\n  json: {\n    houveFalha: falhas.length > 0,\n    totalProcessados: itens.length,\n    totalFalhas: falhas.length,\n    detalhesFalhas: falhas.map((f) => f.json.error),\n  },\n}];\n"
+      },
+      "id": "6831444d-9dcc-4d87-8904-9969e0bf5327",
+      "name": "Verificar Falhas",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4140,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "e796c28a-c600-4712-ac0f-15ba570438fa",
+              "leftValue": "={{ $json.houveFalha }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "540c7b4f-f67a-4872-94af-830bed5ec3bd",
+      "name": "Houve Falha no Restore?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        4400,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "PLACEHOLDER_ID_RESTORE_WORKFLOW_SELF",
+          "cachedResultName": "Gerente de Dados - Restore GitHub para n8n"
+        },
+        "workflowInputs": {
+          "value": {
+            "backupPath": "={{ 'backups/pre-restore-rollback' }}",
+            "restoreType": "all",
+            "dryRun": false
+          }
+        },
+        "options": {}
+      },
+      "id": "1150aeec-5b21-42fe-b77b-f01c2eab4cae",
+      "name": "Rollback: Reaplicar Snapshot Pre-Restore",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        4660,
+        300
+      ],
+      "notes": "Chama este MESMO workflow de restore, apontando para o snapshot criado em \"Backup Pre-Restore\" no inicio da execucao - restaurando o estado anterior, igual ao rollback automatico do n8n-manager.sh original. Apos importar, aponte workflowId para o ID deste proprio workflow."
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "#backups-n8n"
+        },
+        "text": ":rotating_light: *Gerente de Dados* - restore falhou. Rollback automatico para o snapshot pre-restore foi acionado. Verifique os detalhes no log de execucao do n8n.",
+        "otherOptions": {}
+      },
+      "id": "420d4be3-ab0e-4f9e-b9f6-128e6aaef5c3",
+      "name": "Alertar Falha e Rollback",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        4920,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "#backups-n8n"
+        },
+        "text": "=:white_check_mark: *Gerente de Dados* - restore concluido com sucesso.\nArquivos processados: {{ $json.totalProcessados }}\nLembrete: workflows restaurados entram INATIVOS e com sufixo \"(restaurado ...)\" - revise antes de ativar.",
+        "otherOptions": {}
+      },
+      "id": "f857f05d-a202-49c8-9054-2d0a70435305",
+      "name": "Notificar Sucesso do Restore",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        4660,
+        550
+      ]
+    }
+  ],
+  "connections": {
+    "Executar Restore Manualmente": {
+      "main": [
+        [
+          {
+            "node": "Parametros do Restore",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parametros do Restore": {
+      "main": [
+        [
+          {
+            "node": "Validar Token GitHub",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar Token GitHub": {
+      "main": [
+        [
+          {
+            "node": "Token Valido e Com Escopo repo?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Token Valido e Com Escopo repo?": {
+      "main": [
+        [
+          {
+            "node": "Backup Pre-Restore (Ponto de Rollback)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Alertar Falha de Validacao",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Alertar Falha de Validacao": {
+      "main": [
+        [
+          {
+            "node": "Restore Abortado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Backup Pre-Restore (Ponto de Rollback)": {
+      "main": [
+        [
+          {
+            "node": "Listar Arquivos do Backup",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Listar Arquivos do Backup": {
+      "main": [
+        [
+          {
+            "node": "Selecionar Subpastas por Tipo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Selecionar Subpastas por Tipo": {
+      "main": [
+        [
+          {
+            "node": "Listar Arquivos da Subpasta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Listar Arquivos da Subpasta": {
+      "main": [
+        [
+          {
+            "node": "Consolidar Lista de Arquivos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Consolidar Lista de Arquivos": {
+      "main": [
+        [
+          {
+            "node": "Dry Run?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dry Run?": {
+      "main": [
+        [
+          {
+            "node": "Simular Restore (Dry Run)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Baixar Conteudo do Arquivo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Baixar Conteudo do Arquivo": {
+      "main": [
+        [
+          {
+            "node": "E Workflow ou Credencial?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "E Workflow ou Credencial?": {
+      "main": [
+        [
+          {
+            "node": "Importar Workflow (como novo)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Gravar Credenciais Temporarias",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gravar Credenciais Temporarias": {
+      "main": [
+        [
+          {
+            "node": "Importar Credenciais (n8n CLI)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Importar Workflow (como novo)": {
+      "main": [
+        [
+          {
+            "node": "Unir Resultados do Restore",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Importar Credenciais (n8n CLI)": {
+      "main": [
+        [
+          {
+            "node": "Unir Resultados do Restore",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Unir Resultados do Restore": {
+      "main": [
+        [
+          {
+            "node": "Verificar Falhas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verificar Falhas": {
+      "main": [
+        [
+          {
+            "node": "Houve Falha no Restore?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Houve Falha no Restore?": {
+      "main": [
+        [
+          {
+            "node": "Rollback: Reaplicar Snapshot Pre-Restore",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Notificar Sucesso do Restore",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rollback: Reaplicar Snapshot Pre-Restore": {
+      "main": [
+        [
+          {
+            "node": "Alertar Falha e Rollback",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

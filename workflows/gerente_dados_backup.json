@@ -1,0 +1,747 @@
+{
+  "name": "Gerente de Dados - Backup n8n para GitHub",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 2 * * *"
+            }
+          ]
+        }
+      },
+      "id": "774440fb-793d-4d45-835b-668890016ef3",
+      "name": "Agendamento Diario (2h)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        180
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "114b84ad-f66d-47f1-94f1-0c1222021c44",
+      "name": "Executar Manualmente",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        240,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a9b9f43e-263f-4f16-895b-35a809a0b095",
+              "name": "repoOwner",
+              "value": "SEU_USUARIO_GITHUB",
+              "type": "string"
+            },
+            {
+              "id": "1ea50092-aa6c-4779-ab56-37e118b00df1",
+              "name": "repoName",
+              "value": "n8n-backups",
+              "type": "string"
+            },
+            {
+              "id": "dd63e2e4-dffc-4cea-af07-b27ba8194394",
+              "name": "branch",
+              "value": "main",
+              "type": "string"
+            },
+            {
+              "id": "6e63e95c-c568-40da-b5dc-fd2262b1f040",
+              "name": "dated",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "6c9aa1f3-b9d0-4527-9b19-8b29ee3e24f8",
+              "name": "n8nApiUrl",
+              "value": "={{ $env.N8N_API_URL || \"http://localhost:5678\" }}",
+              "type": "string"
+            },
+            {
+              "id": "c8339038-4bf4-4dcc-b207-35d75e0af905",
+              "name": "githubApiBase",
+              "value": "https://api.github.com",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "3d177d69-8270-4f18-91f0-45d43f0373d9",
+      "name": "Configuracao",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        500,
+        290
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $json.githubApiBase }}/user",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true
+            }
+          }
+        }
+      },
+      "id": "ea328af4-f3f8-44b6-bac9-c1b2b6e7da28",
+      "name": "Validar Token GitHub",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        760,
+        290
+      ],
+      "continueOnFail": true,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "PLACEHOLDER_GITHUB_TOKEN",
+          "name": "GitHub PAT (Header Auth)"
+        }
+      },
+      "notes": "Verifica se o Personal Access Token e valido antes de qualquer operacao (mesma checagem prévia do n8n-manager.sh original)."
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "900e9ea4-372a-4a51-8182-dd242b54d61d",
+              "leftValue": "={{ $json.statusCode }}",
+              "rightValue": 200,
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "94292340-188b-43ed-b7cb-21b78a76770b",
+              "leftValue": "={{ ($json.headers && $json.headers['x-oauth-scopes']) || '' }}",
+              "rightValue": "repo",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "1eea351d-7361-49ff-b5c2-0f18dfb53c3e",
+      "name": "Token Valido e Com Escopo repo?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1020,
+        290
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "#backups-n8n"
+        },
+        "text": "=:x: *Gerente de Dados* - backup abortado.\nMotivo: token do GitHub invalido, sem permissao de repositorio, ou repositorio/branch inacessivel.\nVerifique o token e o repositorio configurados no no \"Configuracao\".",
+        "otherOptions": {}
+      },
+      "id": "ebadcfe0-2cdf-4aa1-955d-ced93d16a419",
+      "name": "Alertar Falha de Validacao",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        1280,
+        560
+      ],
+      "notes": "Requer credencial Slack configurada. Ajuste o canal em channelId."
+    },
+    {
+      "parameters": {},
+      "id": "cb22530f-f3d9-4db2-9b2d-7f6e0a62a4b6",
+      "name": "Backup Abortado",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1540,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Configuracao').first().json.githubApiBase }}/repos/{{ $('Configuracao').first().json.repoOwner }}/{{ $('Configuracao').first().json.repoName }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true
+            }
+          }
+        }
+      },
+      "id": "5911abba-6cd4-4138-9471-641271d358f3",
+      "name": "Verificar Repositorio",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1280,
+        290
+      ],
+      "continueOnFail": true,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "PLACEHOLDER_GITHUB_TOKEN",
+          "name": "GitHub PAT (Header Auth)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "0b797eaa-b725-40df-992b-50a36f252584",
+              "leftValue": "={{ $json.statusCode }}",
+              "rightValue": 200,
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "ca5d3a7a-93a3-4f38-8f70-bcab5f366131",
+      "name": "Repositorio Acessivel?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        290
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Configuracao').first().json.n8nApiUrl }}/api/v1/workflows",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "id": "776ca579-0768-403a-8528-0b16c07eaab9",
+      "name": "Listar Workflows n8n",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1800,
+        200
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "PLACEHOLDER_N8N_API_KEY",
+          "name": "n8n API Key (Header Auth)"
+        }
+      },
+      "notes": "GET /api/v1/workflows da API REST do proprio n8n. Requer X-N8N-API-KEY gerada em Configuracoes > API do n8n."
+    },
+    {
+      "parameters": {
+        "jsCode": "// Monta um item por workflow (path + conteudo em base64) + 1 item de manifesto.\n// Se \"dated\" estiver ativo, usa uma pasta com timestamp; senao, sobrescreve \"backups/latest\".\nconst cfg = $('Configuracao').first().json;\nconst resp = $input.first().json;\nconst workflows = resp.data || resp || [];\n\nconst agora = new Date();\nconst pad = (n) => String(n).padStart(2, '0');\nconst timestamp = `${agora.getFullYear()}-${pad(agora.getMonth() + 1)}-${pad(agora.getDate())}_${pad(agora.getHours())}h${pad(agora.getMinutes())}`;\nconst pasta = cfg.dated ? `backups/${timestamp}` : 'backups/latest';\n\nfunction slug(texto) {\n  return String(texto)\n    .normalize('NFD').replace(/[\\u0300-\\u036f]/g, '')\n    .replace(/[^a-zA-Z0-9]+/g, '_')\n    .replace(/^_+|_+$/g, '')\n    .toLowerCase();\n}\n\nconst itens = workflows.map((wf) => ({\n  json: {\n    tipo: 'workflow',\n    path: `${pasta}/workflows/${slug(wf.name)}_${wf.id}.json`,\n    content: Buffer.from(JSON.stringify(wf, null, 2), 'utf-8').toString('base64'),\n  },\n}));\n\nitens.push({\n  json: {\n    tipo: 'manifesto',\n    path: `${pasta}/manifest.json`,\n    content: Buffer.from(JSON.stringify({\n      geradoEm: agora.toISOString(),\n      totalWorkflows: workflows.length,\n      repo: `${cfg.repoOwner}/${cfg.repoName}`,\n      branch: cfg.branch,\n      pasta,\n    }, null, 2), 'utf-8').toString('base64'),\n  },\n});\n\nreturn itens;\n"
+      },
+      "id": "3a42bc36-43be-4a06-8a74-9cc9d3fa94cf",
+      "name": "Preparar Itens de Backup",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2060,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "command": "n8n export:credentials --backup --output=/tmp/gerente_dados_credentials.json"
+      },
+      "id": "3c56f7df-6eaa-422b-92da-62e2e7278631",
+      "name": "Exportar Credenciais (n8n CLI)",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [
+        1800,
+        460
+      ],
+      "continueOnFail": true,
+      "notes": "So funciona quando o workflow roda no mesmo host/container do processo n8n (equivalente ao \"docker exec ... n8n export:credentials\" da ferramenta original). Em n8n Cloud este passo falha silenciosamente (continueOnFail) e o backup segue so com workflows."
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "fileSelector": "/tmp/gerente_dados_credentials.json",
+        "options": {}
+      },
+      "id": "54f025b1-a5a9-401e-8c7b-aaabd6acc9e7",
+      "name": "Ler Arquivo de Credenciais",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        2060,
+        460
+      ],
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Converte o arquivo binario exportado pelo n8n CLI em um item {path, content(base64)}.\n// Se a etapa anterior falhou (ex.: n8n Cloud, sem acesso ao CLI), nao ha item binario: retorna vazio,\n// e o backup segue apenas com os workflows (mesmo comportamento tolerante do restante do fluxo).\nconst item = $input.first();\nif (!item || !item.binary || !item.binary.data) {\n  return [];\n}\n\nconst cfg = $('Configuracao').first().json;\nconst agora = new Date();\nconst pad = (n) => String(n).padStart(2, '0');\nconst timestamp = `${agora.getFullYear()}-${pad(agora.getMonth() + 1)}-${pad(agora.getDate())}_${pad(agora.getHours())}h${pad(agora.getMinutes())}`;\nconst pasta = cfg.dated ? `backups/${timestamp}` : 'backups/latest';\n\nconst buffer = await this.helpers.getBinaryDataBuffer(0, 'data');\n\nreturn [{\n  json: {\n    tipo: 'credenciais',\n    path: `${pasta}/credentials/credentials.json`,\n    content: buffer.toString('base64'),\n  },\n}];\n"
+      },
+      "id": "4af3a9e1-4585-44c7-90b3-363d635017be",
+      "name": "Montar Item de Credenciais",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2320,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineAll",
+        "options": {}
+      },
+      "id": "5d890bcb-69e1-416f-a4cf-fc82844a012f",
+      "name": "Unir Arquivos do Backup",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        2580,
+        330
+      ]
+    },
+    {
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      },
+      "id": "c52ffc41-d05d-4cc9-820c-cde5ec8a9acd",
+      "name": "Para Cada Arquivo",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        2840,
+        330
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Configuracao').first().json.githubApiBase }}/repos/{{ $('Configuracao').first().json.repoOwner }}/{{ $('Configuracao').first().json.repoName }}/contents/{{ $json.path }}?ref={{ $('Configuracao').first().json.branch }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true
+            }
+          }
+        }
+      },
+      "id": "c1624852-e641-4c0a-b805-4516b1f3d1ff",
+      "name": "Buscar SHA Atual no GitHub",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3100,
+        220
+      ],
+      "continueOnFail": true,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "PLACEHOLDER_GITHUB_TOKEN",
+          "name": "GitHub PAT (Header Auth)"
+        }
+      },
+      "notes": "Retorna 404 (tratado via continueOnFail) quando o arquivo ainda nao existe no repositorio - nesse caso o commit seguinte cria o arquivo em vez de atualizar."
+    },
+    {
+      "parameters": {
+        "jsCode": "// Se o arquivo ja existe no GitHub (status 200), extrai o \"sha\" exigido pela API\n// para atualizacao. Caso contrario (404/erro), segue sem sha - a API cria o arquivo.\nconst resp = $input.first().json;\nconst loopItem = $('Para Cada Arquivo').first().json;\nconst sha = resp.statusCode === 200 && resp.body && resp.body.sha ? resp.body.sha : undefined;\n\nreturn [{\n  json: {\n    ...loopItem,\n    sha,\n  },\n}];\n"
+      },
+      "id": "71d567aa-03e0-4370-a2a2-6456afd4c3d5",
+      "name": "Definir SHA (Criar ou Atualizar)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3360,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "method": "PUT",
+        "url": "={{ $('Configuracao').first().json.githubApiBase }}/repos/{{ $('Configuracao').first().json.repoOwner }}/{{ $('Configuracao').first().json.repoName }}/contents/{{ $json.path }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ message: 'Backup automatico via Gerente_dados n8n - ' + $json.path, content: $json.content, branch: $('Configuracao').first().json.branch, ...($json.sha ? { sha: $json.sha } : {}) }) }}",
+        "options": {}
+      },
+      "id": "fbc42744-ebc7-4f85-ae38-909c01567694",
+      "name": "Enviar Arquivo para GitHub",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3620,
+        220
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "PLACEHOLDER_GITHUB_TOKEN",
+          "name": "GitHub PAT (Header Auth)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const cfg = $('Configuracao').first().json;\nconst arquivos = $('Unir Arquivos do Backup').all();\nreturn [{\n  json: {\n    repo: `${cfg.repoOwner}/${cfg.repoName}`,\n    branch: cfg.branch,\n    totalArquivos: arquivos.length,\n    concluidoEm: new Date().toISOString(),\n  },\n}];\n"
+      },
+      "id": "07e77915-8552-4851-9145-129f79ba7c05",
+      "name": "Montar Resumo do Backup",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3100,
+        500
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "#backups-n8n"
+        },
+        "text": "=:white_check_mark: *Gerente de Dados* - backup concluido.\nRepositorio: {{ $json.repo }} (branch {{ $json.branch }})\nArquivos enviados: {{ $json.totalArquivos }}\nConcluido em: {{ $json.concluidoEm }}",
+        "otherOptions": {}
+      },
+      "id": "c04e1b3d-6d8b-41ed-a192-6639cf37c42b",
+      "name": "Notificar Sucesso (Slack)",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        3360,
+        500
+      ],
+      "notes": "Requer credencial Slack configurada. Ajuste o canal em channelId."
+    },
+    {
+      "parameters": {
+        "fromEmail": "backups@seudominio.com",
+        "toEmail": "voce@seudominio.com",
+        "subject": "=Backup n8n concluido - {{ $json.repo }}",
+        "text": "=Backup concluido com sucesso.\n\nRepositorio: {{ $json.repo }} (branch {{ $json.branch }})\nArquivos enviados: {{ $json.totalArquivos }}\nConcluido em: {{ $json.concluidoEm }}",
+        "options": {}
+      },
+      "id": "55ce5e98-0859-4f9b-8512-59fcb2c88e91",
+      "name": "Notificar Sucesso (Email - opcional)",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        3360,
+        650
+      ],
+      "disabled": true,
+      "notes": "Canal alternativo de notificacao, desligado por padrao. Requer credencial SMTP configurada."
+    }
+  ],
+  "connections": {
+    "Agendamento Diario (2h)": {
+      "main": [
+        [
+          {
+            "node": "Configuracao",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Executar Manualmente": {
+      "main": [
+        [
+          {
+            "node": "Configuracao",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configuracao": {
+      "main": [
+        [
+          {
+            "node": "Validar Token GitHub",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar Token GitHub": {
+      "main": [
+        [
+          {
+            "node": "Token Valido e Com Escopo repo?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Token Valido e Com Escopo repo?": {
+      "main": [
+        [
+          {
+            "node": "Verificar Repositorio",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Alertar Falha de Validacao",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Alertar Falha de Validacao": {
+      "main": [
+        [
+          {
+            "node": "Backup Abortado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verificar Repositorio": {
+      "main": [
+        [
+          {
+            "node": "Repositorio Acessivel?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Repositorio Acessivel?": {
+      "main": [
+        [
+          {
+            "node": "Listar Workflows n8n",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Exportar Credenciais (n8n CLI)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Alertar Falha de Validacao",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Listar Workflows n8n": {
+      "main": [
+        [
+          {
+            "node": "Preparar Itens de Backup",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Exportar Credenciais (n8n CLI)": {
+      "main": [
+        [
+          {
+            "node": "Ler Arquivo de Credenciais",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ler Arquivo de Credenciais": {
+      "main": [
+        [
+          {
+            "node": "Montar Item de Credenciais",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar Itens de Backup": {
+      "main": [
+        [
+          {
+            "node": "Unir Arquivos do Backup",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Montar Item de Credenciais": {
+      "main": [
+        [
+          {
+            "node": "Unir Arquivos do Backup",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Unir Arquivos do Backup": {
+      "main": [
+        [
+          {
+            "node": "Para Cada Arquivo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Para Cada Arquivo": {
+      "main": [
+        [
+          {
+            "node": "Montar Resumo do Backup",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Buscar SHA Atual no GitHub",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Buscar SHA Atual no GitHub": {
+      "main": [
+        [
+          {
+            "node": "Definir SHA (Criar ou Atualizar)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Definir SHA (Criar ou Atualizar)": {
+      "main": [
+        [
+          {
+            "node": "Enviar Arquivo para GitHub",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enviar Arquivo para GitHub": {
+      "main": [
+        [
+          {
+            "node": "Para Cada Arquivo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Montar Resumo do Backup": {
+      "main": [
+        [
+          {
+            "node": "Notificar Sucesso (Slack)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notificar Sucesso (Slack)": {
+      "main": [
+        [
+          {
+            "node": "Notificar Sucesso (Email - opcional)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

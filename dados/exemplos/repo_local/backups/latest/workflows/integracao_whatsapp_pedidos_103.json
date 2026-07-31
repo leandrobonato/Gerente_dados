@@ -1,0 +1,48 @@
+{
+  "id": "103",
+  "name": "Integração WhatsApp -> Pedidos",
+  "active": true,
+  "nodes": [
+    {
+      "id": "n1",
+      "name": "Mensagem no WhatsApp",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "whatsapp-pedido"
+      }
+    },
+    {
+      "id": "n2",
+      "name": "Registrar Pedido",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.exemplo/pedidos"
+      }
+    }
+  ],
+  "connections": {
+    "Mensagem no WhatsApp": {
+      "main": [
+        [
+          {
+            "node": "Registrar Pedido",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

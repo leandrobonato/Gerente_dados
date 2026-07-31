@@ -1,0 +1,12 @@
+{
+  "dryRun": false,
+  "pastaRollback": "backups/2026-07-31_08h13",
+  "totalArquivos": 3,
+  "workflowsImportados": [
+    "Integração WhatsApp -> Pedidos (restaurado 2026-07-31_08h13)",
+    "Resposta Automática ao Cliente (restaurado 2026-07-31_08h13)",
+    "Sincronização CRM -> Kanban (restaurado 2026-07-31_08h13)"
+  ],
+  "action": "restore",
+  "executadoEm": "2026-07-31T08:13:39.640642"
+}

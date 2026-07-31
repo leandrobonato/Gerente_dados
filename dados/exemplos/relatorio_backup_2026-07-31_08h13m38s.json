@@ -1,0 +1,13 @@
+{
+  "dryRun": false,
+  "pasta": "backups/latest",
+  "totalArquivos": 4,
+  "arquivos": [
+    "backups/latest/workflows/sincronizacao_crm_kanban_101.json",
+    "backups/latest/workflows/resposta_automatica_ao_cliente_102.json",
+    "backups/latest/workflows/integracao_whatsapp_pedidos_103.json",
+    "backups/latest/manifest.json"
+  ],
+  "action": "backup",
+  "executadoEm": "2026-07-31T08:13:38.864435"
+}
